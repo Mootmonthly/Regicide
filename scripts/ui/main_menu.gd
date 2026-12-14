@@ -12,29 +12,56 @@ var _overlay: Control
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	var bg := ColorRect.new()
-	bg.color = Color(0.12, 0.1, 0.15)
+	var bg := TextureRect.new()
+	bg.texture = preload("res://assets/highlands/regicide.png")
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
+	var shade := GradientTexture2D.new()
+	shade.gradient = Gradient.new()
+	shade.gradient.offsets = PackedFloat32Array([0.0, 0.65, 1.0])
+	shade.gradient.colors = PackedColorArray([Color("07111df5"), Color("081522e6"), Color("08152200")])
+	var wash := TextureRect.new()
+	wash.texture = shade
+	wash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wash.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	wash.offset_right = 640
+	add_child(wash)
+
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	scroll.offset_right = 462
+	scroll.follow_focus = true
+	add_child(scroll)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	center.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(center)
 	var col := VBoxContainer.new()
+	col.theme = _menu_theme()
 	col.custom_minimum_size = Vector2(380, 0)
-	col.add_theme_constant_override("separation", 10)
+	col.add_theme_constant_override("separation", 9)
 	center.add_child(col)
 
 	var title := Label.new()
 	title.text = "REGICIDE"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 64)
-	title.add_theme_color_override("font_color", Color(1.0, 0.8, 0.25))
+	var lettering := FontVariation.new()
+	lettering.base_font = preload("res://assets/highlands/Cinzel.ttf")
+	lettering.variation_opentype = { "wght": 650 }
+	lettering.spacing_glyph = 2
+	title.add_theme_font_override("font", lettering)
+	title.add_theme_font_size_override("font_size", 66)
+	title.add_theme_color_override("font_color", Color("ffdc96"))
 	col.add_child(title)
 	var sub := Label.new()
 	sub.text = "Steal their crown. Defend your own."
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_color_override("font_color", Color("ebdbba"))
 	col.add_child(sub)
+	col.add_child(HSeparator.new())
 
 	var saved_name := str(Settings.get_value("general", "name"))
 	_name = _field(col, "Name", saved_name if saved_name != "" else Net.player_name)
@@ -76,6 +103,11 @@ func _ready() -> void:
 	col.add_child(practice)
 	var play_bots := Button.new()
 	play_bots.text = "Play vs Bots"
+	play_bots.add_theme_stylebox_override("normal", _frame("e8bd70", "ffe1a4"))
+	play_bots.add_theme_stylebox_override("hover", _frame("ffdb94", "fff0c9"))
+	play_bots.add_theme_color_override("font_color", Color("152034"))
+	play_bots.add_theme_color_override("font_hover_color", Color("152034"))
+	play_bots.add_theme_color_override("font_focus_color", Color("152034"))
 	play_bots.tooltip_text = "A practice match on your own computer, with bots on both teams."
 	play_bots.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	play_bots.custom_minimum_size.y = 40
@@ -118,6 +150,7 @@ func _ready() -> void:
 	if Net.last_error != "":
 		var err := Label.new()
 		err.text = Net.last_error
+		err.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		err.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		err.add_theme_color_override("font_color", Color(1, 0.45, 0.4))
 		col.add_child(err)
@@ -171,3 +204,28 @@ func _button(parent: Control, text: String, mode: Net.Mode) -> void:
 		Net.team_fill = int(_team_fill.value)
 		Net.play(mode))
 	parent.add_child(b)
+
+
+func _frame(fill: String, border: String) -> StyleBoxFlat:
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color(fill)
+	frame.border_color = Color(border)
+	frame.set_border_width_all(1)
+	frame.set_corner_radius_all(3)
+	frame.set_content_margin_all(6)
+	return frame
+
+
+func _menu_theme() -> Theme:
+	var skin := Theme.new()
+	skin.set_stylebox("normal", "Button", _frame("192d40ed", "867557"))
+	skin.set_stylebox("hover", "Button", _frame("30465b", "efcc87"))
+	skin.set_stylebox("pressed", "Button", _frame("112237", "ffdc96"))
+	skin.set_color("font_color", "Button", Color("fff0ce"))
+	skin.set_stylebox("normal", "LineEdit", _frame("08131fc9", "425466"))
+	skin.set_stylebox("focus", "LineEdit", _frame("0a192b", "f3cc7e"))
+	skin.set_color("font_color", "Label", Color("e1e6ed"))
+	var rule := StyleBoxLine.new()
+	rule.color = Color("c49d5e9c")
+	skin.set_stylebox("separator", "HSeparator", rule)
+	return skin

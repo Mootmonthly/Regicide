@@ -49,14 +49,16 @@ const SWORD_SWINGS := ["Melee_1H_Attack_Slice_Diagonal", "Melee_1H_Attack_Chop",
 ## the edge (the axe's cutting side) leads instead of the flat.
 const FP_EDGE_SPIN := -90.0
 const HELD := {
-	"iron_sword": {"kaykit": "sword_1handed"},
+	"iron_sword": {"heraldry": "sword"},
+	"health_potion": {"model": "res://assets/highlands/health_potion.glb", "length": 0.3},
+	"mana_potion": {"model": "res://assets/highlands/mana_potion.glb", "length": 0.3},
 	"stone_axe": {"kaykit": "axe_1handed"},
 	# The bow model lies along Z with its belly toward -X: stand it up, belly forward.
 	# In first person it is also turned and canted so its curve shows.
 	"shortbow": {"kaykit": "bow_withString", "fp_base": Basis(Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)), "fp": Vector3(0, 60, 25)},
 	"crossbow": {"kaykit": "crossbow_1handed", "fp": Vector3(0, 165, 0)},
-	"wooden_shield": {"kaykit": "shield_round_color"},
-	"iron_shield": {"kaykit": "shield_badge_color"},
+	"wooden_shield": {"heraldry": "buckler"},
+	"iron_shield": {"heraldry": "aegis"},
 	"pickaxe": {"model": "res://assets/survival/tool-pickaxe.glb", "length": 0.95},
 	"wooden_club": {"model": "res://assets/survival/tool-hammer.glb", "length": 0.9},
 	"war_hammer": {"model": "res://assets/survival/tool-hammer-upgraded.glb", "length": 1.05},
@@ -163,12 +165,18 @@ func _instantiate() -> Node3D:
 	var node := (load(MODEL) as PackedScene).instantiate() as Node3D
 	node.scale = Vector3.ONE * unit_scale()
 	node.rotation.y = PI  # KayKit characters face +Z; ours face -Z
-	# The visor hides the face; leave the helmet open.
-	var visor := node.find_child("Knight_HelmetVisor", true, false) as Node3D
-	if visor:
-		visor.visible = false
 	if not Net.is_dedicated():
+		# The closed helm replaces the head and both pieces of the original helmet.
+		for part in ["Knight_Head", "Knight_Helmet", "Knight_HelmetVisor"]:
+			node.find_child(part, true, false).free()
 		_merge_parts(node)
+		var mount := BoneAttachment3D.new()
+		mount.bone_name = "head"
+		node.get_node(SKELETON_PATH).add_child(mount)
+		var helm := Models.heraldry("helm", team)
+		mount.add_child(helm)
+		for piece in helm.find_children("*", "MeshInstance3D", true, false):
+			(piece as MeshInstance3D).visibility_range_end = DRAW_RANGE
 	apply_team_colors(node, team)
 	var ap := AnimationPlayer.new()
 	ap.name = "AnimationPlayer"
@@ -361,11 +369,11 @@ static func team_material(p_team: int, tint_steel := true) -> StandardMaterial3D
 			if c.s > 0.45 and (c.h < 0.04 or c.h > 0.94):
 				img.set_pixel(x, y, Color.from_hsv(target.h, clampf(c.s * target.s / 0.75, 0.0, 1.0), c.v, c.a))
 			elif tint_steel and c.s < 0.15 and c.v > 0.25:  # grey steel: a light wash of the team colour
-				img.set_pixel(x, y, Color.from_hsv(target.h, 0.22, c.v, c.a))
+				img.set_pixel(x, y, Color.from_hsv(target.h, 0.24, c.v * 0.76, c.a))
 	img.generate_mipmaps()
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = ImageTexture.create_from_image(img)
-	mat.roughness = 1.0
+	mat.roughness = 0.58
 	mat.metallic_specular = 0.3
 	_team_materials[key] = mat
 	return mat
@@ -588,6 +596,13 @@ static func make_held(item_id: String, p_team: int, first_person := false) -> No
 		var euler: Vector3 = spec["fp"]
 		root.basis = Basis.from_euler(euler * PI / 180.0) * (spec.get("fp_base", Basis()) as Basis)
 
+	if spec.has("heraldry"):
+		var prop := Models.heraldry(spec["heraldry"], p_team)
+		prop.scale = Vector3.ONE * unit_scale()
+		if kind == "shield" and not first_person:
+			prop.position.z = 0.155
+		root.add_child(prop)
+		return root
 	if spec.has("kaykit"):
 		var node := (load("res://assets/kaykit/items/%s.gltf" % spec["kaykit"]) as PackedScene).instantiate() as Node3D
 		node.scale = Vector3.ONE * unit_scale()
@@ -596,17 +611,17 @@ static func make_held(item_id: String, p_team: int, first_person := false) -> No
 		return root
 	if spec.has("model"):
 		var pivot := Node3D.new()
-		pivot.position = Vector3(0, -0.15, 0)
+		pivot.position.y = -0.06 if kind == "consumable" else -0.15
 		pivot.add_child(Models.standing(spec["model"], spec.get("length", 0.9)))
 		root.add_child(pivot)
 		return root
 	match kind:
-		"spell":  # a glowing orb on a short wand
-			root.add_child(Visuals.box(Vector3(0.04, 0.4, 0.04), wood, Vector3(0, 0.1, 0)))
+		"spell":
+			root.add_child(preload("res://assets/highlands/sceptre.glb").instantiate())
 			var orb := SphereMesh.new()
-			orb.radius = 0.08
-			orb.height = 0.16
-			root.add_child(Visuals.mesh_instance(orb, color, Vector3(0, 0.35, 0), 1.5))
+			orb.radius = 0.072
+			orb.height = 0.144
+			root.add_child(Visuals.mesh_instance(orb, color, Vector3(0, 0.425, 0), 0.8))
 		"consumable":
 			var bottle := CylinderMesh.new()
 			bottle.top_radius = 0.035

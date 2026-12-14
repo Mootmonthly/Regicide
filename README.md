@@ -8,7 +8,7 @@ drawbridges and battlements make attacking and defending a base a real fight.
 
 ![First person, sword and shield](docs/screenshots/first_person.png)
 
-![A squad at a half-built fort](docs/screenshots/squad.png)
+![Azure and Crimson knights at the crown court](docs/screenshots/squad.png)
 
 ![The forest by the river](docs/screenshots/forest_middle.png)
 
@@ -160,12 +160,18 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the game design and roadmap, and
 
 ## Credits
 
-3D models are CC0 (public domain):
+The Regicide highlands art set lives in [assets/highlands](assets/highlands).
+Its 34 low-poly models use vertex colours and include matching Azure and Crimson
+equipment, crowns and courts. The title illustration, grass texture and mountain
+panorama were generated with OpenAI ImageGen. The title uses
+[Cinzel](https://github.com/NDISCOVER/Cinzel) under the [SIL Open Font License](assets/highlands/OFL.txt).
 
-- The knight, his animations, swords, axe, bows and shields: KayKit Adventurers and
+The following third-party model packs are CC0 (public domain).
+
+- The knight body, rig, animations, axe and bows: KayKit Adventurers and
   KayKit Character Animations by [Kay Lousberg](https://www.kaylousberg.com)
 - The horse: Farm Animals Animated by [Quaternius](https://quaternius.com)
-- Castle pieces, camp tools, trees, rocks and plants: Castle Kit, Survival Kit and
+- Building pieces, tools, stumps, logs, mushrooms and rock collision references: Castle Kit, Survival Kit and
   Nature Kit by [Kenney](https://kenney.nl)
 
 Each pack's license is next to its models in `assets/`.

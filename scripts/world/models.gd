@@ -1,10 +1,16 @@
 class_name Models
 extends RefCounted
-## Loads 3D models (Kenney CC0 packs under res://assets), measures them once, and
+## Loads 3D models under res://assets, measures them once, and
 ## builds copies scaled to fit a target box - so a 1 m Kenney wall tile can fill a
 ## 4 x 3 m wall slot, or a 1.5 m tree model can stand 18 m tall.
 
 static var _cache: Dictionary = {}
+
+
+## Paired heraldic models share a pivot and dimensions across factions.
+static func heraldry(piece: String, team: int) -> Node3D:
+	var path := "res://assets/highlands/%s_%s.glb" % [piece, GameData.TEAM_NAMES[team].to_lower()]
+	return (load(path) as PackedScene).instantiate() as Node3D
 
 
 ## {scene, aabb (with rotation applied), meshes: [[Mesh, Transform3D]]} for a model.
@@ -44,7 +50,7 @@ static var _fixed: Dictionary = {}
 ## Some packs export materials as fully metallic, which makes them mirror the sky
 ## (teal trees). Make everything matte, and fix Nature Kit's washed-out colors.
 static func _fix_materials(mesh: Mesh, path: String) -> void:
-	if mesh == null or _fixed.has(mesh):
+	if mesh == null or _fixed.has(mesh) or path.begins_with("res://assets/highlands/"):
 		return
 	_fixed[mesh] = true
 	for i in mesh.get_surface_count():

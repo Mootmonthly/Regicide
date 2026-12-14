@@ -85,12 +85,14 @@ func _ready() -> void:
 ## Graphics quality (Settings): Low drops shadows and grass, Medium keeps grass close by.
 func _apply_quality() -> void:
 	var q := Settings.quality()
+	if not Net.is_dedicated():
+		get_viewport().msaa_3d = Viewport.MSAA_2X if q >= 2 else Viewport.MSAA_DISABLED
 	if _sun:
 		_sun.shadow_enabled = q >= 1
 		_sun.directional_shadow_max_distance = 50.0 if q == 1 else 80.0
 	for mmi in _ground_cover:
 		mmi.visible = q >= 1
-		mmi.visibility_range_end = 90.0 if q == 1 else 160.0
+		mmi.visibility_range_end = 60.0 if q == 1 else 100.0
 
 
 # --- Lookups ---------------------------------------------------------------
@@ -298,8 +300,7 @@ func generate(seed_value: int) -> void:
 	_build_forest()
 
 
-## Draws every tree with one MultiMesh per model mesh (Kenney Nature Kit pines and
-## broadleaf trees), instead of thousands of separate meshes.
+## Batch trees by mesh and tile, keeping their authored trunk origins.
 func _build_forest() -> void:
 	if Net.is_dedicated():
 		return
@@ -309,9 +310,11 @@ func _build_forest() -> void:
 			continue
 		var base := Transform3D(Basis(Vector3.UP, n.rotation.y), n.position)
 		var height := ResourceNode.tree_size(n.index)
-		var parts := Models.meshes_for_height(ResourceNode.tree_model(n.index), height)
-		for part: Array in parts:
-			_add_instance(groups, part[0], base * (part[1] as Transform3D), [n.index, false])
+		var tree := Models.info(ResourceNode.tree_model(n.index))
+		var scale_factor := height / (tree["aabb"] as AABB).size.y
+		var trunk := base.scaled_local(Vector3.ONE * scale_factor)
+		for part: Array in tree["meshes"]:
+			_add_instance(groups, part[0], trunk * (part[1] as Transform3D), [n.index, false])
 		for part: Array in Models.meshes_for_height(ResourceNode.STUMP, 0.9 * height / 16.0):
 			_add_instance(groups, part[0], base * (part[1] as Transform3D), [n.index, true])
 	for mesh: Mesh in groups:
@@ -367,12 +370,11 @@ func _add_instance(groups: Dictionary, mesh: Mesh, xf: Transform3D, owner: Array
 
 ## Grass tufts, bushes, flowers and mushrooms scattered over the map (no collision).
 const GROUND_COVER := [
-	["grass_large", 0.9, 34], ["grass", 0.6, 20], ["grass_leafsLarge", 0.8, 8],
-	["plant_bush", 1.1, 7], ["plant_bushLarge", 1.6, 4], ["plant_bushDetailed", 1.2, 4],
-	["flower_redA", 0.6, 5], ["flower_yellowB", 0.6, 5], ["flower_purpleA", 0.6, 5],
-	["mushroom_redGroup", 0.45, 3], ["mushroom_tanGroup", 0.45, 3], ["log", 0.6, 2],
+	["highlands/meadow", 0.45, 78], ["highlands/poppies", 0.48, 6], ["highlands/daisies", 0.46, 6],
+	["highlands/hazel", 1.05, 7],
+	["nature/mushroom_redGroup", 0.32, 1], ["nature/mushroom_tanGroup", 0.3, 1], ["nature/log", 0.5, 1],
 ]
-const GROUND_COVER_COUNT := 9000
+const GROUND_COVER_COUNT := 26000
 
 
 func _build_ground_cover() -> void:
@@ -382,6 +384,8 @@ func _build_ground_cover() -> void:
 	for entry: Array in GROUND_COVER:
 		total += int(entry[2])
 	var groups := {}
+	var blades := ShaderMaterial.new()
+	blades.shader = preload("res://assets/highlands/grass.gdshader")
 	for k in GROUND_COVER_COUNT:
 		var x := rng.randf_range(-GameData.MAP_WIDTH * 0.5 + 2, GameData.MAP_WIDTH * 0.5 - 2)
 		var z := rng.randf_range(-GameData.MAP_LENGTH * 0.5 + 2, GameData.MAP_LENGTH * 0.5 - 2)
@@ -401,10 +405,12 @@ func _build_ground_cover() -> void:
 				near_crown = true
 		if near_crown:
 			continue
-		var base := Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(x, y, z))
+		var base := Transform3D(Basis(Vector3.UP, rng.randf() * TAU), Vector3(x, y - 0.04, z))
 		var size: float = entry[1] * rng.randf_range(0.75, 1.3)
-		for part: Array in Models.meshes_for_height("res://assets/nature/%s.glb" % entry[0], size):
+		for part: Array in Models.meshes_for_height("res://assets/%s.glb" % entry[0], size):
 			if not groups.has(part[0]):
+				if entry[0] in ["highlands/meadow", "highlands/poppies", "highlands/daisies"]:
+					(part[0] as Mesh).surface_set_material(0, blades)
 				groups[part[0]] = []
 			groups[part[0]].append(base * (part[1] as Transform3D))
 	for mesh: Mesh in groups:
@@ -421,7 +427,6 @@ func _build_ground_cover() -> void:
 			var mmi := MultiMeshInstance3D.new()
 			mmi.multimesh = mm
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mmi.visibility_range_end = 160.0
 			resources_root.add_child(mmi)
 			_ground_cover.append(mmi)
 	_apply_quality()
@@ -912,9 +917,10 @@ func _build_terrain() -> void:
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	var mat := Visuals.textured("grass", Color.WHITE).duplicate() as StandardMaterial3D
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 1.0
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/highlands/terrain.gdshader")
+	mat.set_shader_parameter("meadow", preload("res://assets/highlands/grass.png"))
+	mat.set_shader_parameter("water_level", Terrain.WATER_LEVEL)
 	mi.material_override = mat
 	add_child(mi)
 
@@ -922,11 +928,16 @@ func _build_terrain() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(GameData.MAP_WIDTH, GameData.MAP_LENGTH)
 	water.mesh = plane
-	var water_mat := StandardMaterial3D.new()
-	water_mat.albedo_color = Color(0.2, 0.45, 0.75, 0.75)
-	water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water_mat.roughness = 0.15
-	water_mat.metallic_specular = 0.8
+	var water_mat := ShaderMaterial.new()
+	water_mat.shader = preload("res://assets/highlands/river.gdshader")
+	var waves := NoiseTexture2D.new()
+	waves.width = 256
+	waves.height = 256
+	waves.seamless = true
+	var noise := FastNoiseLite.new()
+	noise.frequency = 0.09
+	waves.noise = noise
+	water_mat.set_shader_parameter("ripples", waves)
 	water.material_override = water_mat
 	water.position.y = Terrain.WATER_LEVEL
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -936,7 +947,7 @@ func _build_terrain() -> void:
 func _ground_color(ix: int, iz: int, v: Vector3) -> Color:
 	var slope := maxf(absf(Terrain.sample(ix + 1, iz) - Terrain.sample(ix - 1, iz)),
 		absf(Terrain.sample(ix, iz + 1) - Terrain.sample(ix, iz - 1))) / (2.0 * Terrain.SPACING)
-	var grass := Color(0.27, 0.45, 0.2).lerp(Color(0.4, 0.52, 0.27), clampf(v.y / 12.0, 0.0, 1.0))
+	var grass := Color(0.38, 0.48, 0.28).lerp(Color(0.56, 0.54, 0.31), clampf(v.y / 12.0, 0.0, 1.0))
 	var c := grass
 	if v.y < Terrain.WATER_LEVEL + 0.3:
 		c = Color(0.58, 0.52, 0.38)  # muddy banks and riverbed
@@ -958,27 +969,28 @@ func _build_arena() -> void:
 	var env := WorldEnvironment.new()
 	var environment := Environment.new()
 	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.35, 0.55, 0.85)
-	sky_mat.sky_horizon_color = Color(0.75, 0.82, 0.9)
-	sky_mat.ground_horizon_color = Color(0.5, 0.55, 0.45)
+	var sky_mat := ShaderMaterial.new()
+	sky_mat.shader = preload("res://assets/highlands/sky.gdshader")
+	sky_mat.set_shader_parameter("panorama", preload("res://assets/highlands/horizon.png"))
 	sky.sky_material = sky_mat
 	environment.background_mode = Environment.BG_SKY
 	environment.sky = sky
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.6
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("c2d0f6")
+	environment.ambient_light_energy = 0.52
 	# Distance haze: depth on a big map, and hides the far edge.
 	environment.fog_enabled = true
 	environment.fog_light_color = Color(0.72, 0.8, 0.88)
-	environment.fog_density = 0.0007
+	environment.fog_density = 0.0022
 	environment.fog_sky_affect = 0.0
 	env.environment = environment
 	add_child(env)
 
 	var sun := DirectionalLight3D.new()
 	_sun = sun
-	sun.rotation_degrees = Vector3(-55, 30, 0)
-	sun.light_energy = 1.1
+	sun.rotation_degrees = Vector3(-37, 42, 0)
+	sun.light_color = Color("ffecd0")
+	sun.light_energy = 0.87
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 80.0
 	add_child(sun)
@@ -991,30 +1003,47 @@ func _build_arena() -> void:
 	add_child(Visuals.box(Vector3(w + 200, 1, 100), outside, Vector3(0, -0.5, -l * 0.5 - 50.5)))
 	add_child(Visuals.box(Vector3(100, 1, l), outside, Vector3(w * 0.5 + 50.5, -0.5, 0)))
 	add_child(Visuals.box(Vector3(100, 1, l), outside, Vector3(-w * 0.5 - 50.5, -0.5, 0)))
-	# Boundary palisade.
+	# The rampart art covers the original boundary colliders.
 	var wall_color := Color(0.4, 0.3, 0.2)
 	add_child(Visuals.static_box(Vector3(w, 6, 1), wall_color, Vector3(0, 3, l * 0.5 + 0.5)))
 	add_child(Visuals.static_box(Vector3(w, 6, 1), wall_color, Vector3(0, 3, -l * 0.5 - 0.5)))
 	add_child(Visuals.static_box(Vector3(1, 6, l), wall_color, Vector3(w * 0.5 + 0.5, 3, 0)))
 	add_child(Visuals.static_box(Vector3(1, 6, l), wall_color, Vector3(-w * 0.5 - 0.5, 3, 0)))
 
+	if Net.is_dedicated():
+		return
+	_build_ramparts(w, l)
 	for t in GameData.TEAM_COUNT:
-		var tc := GameData.team_color(t)
-		var side := GameData.team_sign(t)
 		var crown_pos := GameData.crown_pos(t)
-		# No-build ring around the pedestal.
-		var ring := CylinderMesh.new()
-		ring.top_radius = GameData.NO_BUILD_RADIUS
-		ring.bottom_radius = GameData.NO_BUILD_RADIUS
-		ring.height = 0.03
-		add_child(Visuals.mesh_instance(ring, tc.lerp(Color.WHITE, 0.5), Vector3(crown_pos.x, 0.02, crown_pos.z)))
-		# Pedestal.
-		var ped := CylinderMesh.new()
-		ped.top_radius = 0.9
-		ped.bottom_radius = 1.2
-		ped.height = crown_pos.y
-		add_child(Visuals.mesh_instance(ped, Color(0.75, 0.72, 0.65), Vector3(crown_pos.x, crown_pos.y * 0.5, crown_pos.z)))
-		# Banner poles at the spawn.
+		var court := Models.heraldry("court", t)
+		court.position = Vector3(crown_pos.x, 0, crown_pos.z)
+		court.scale = Vector3(GameData.NO_BUILD_RADIUS / 6.0, crown_pos.y, GameData.NO_BUILD_RADIUS / 6.0)
+		add_child(court)
 		for x in [-18.0, 18.0]:
-			add_child(Visuals.box(Vector3(0.2, 7, 0.2), Color(0.3, 0.25, 0.2), Vector3(x, 3.5, side * GameData.SPAWN_Z)))
-			add_child(Visuals.box(Vector3(0.05, 2.5, 1.6), tc, Vector3(x, 5.5, side * GameData.SPAWN_Z + 0.9)))
+			var banner := Models.heraldry("standard", t)
+			banner.position = Vector3(x, 0, GameData.team_sign(t) * GameData.SPAWN_Z)
+			banner.rotation.y = PI * 0.5
+			add_child(banner)
+
+
+## Dress the existing boundary colliders. Towers sit outside the playable area.
+func _build_ramparts(width: float, length: float) -> void:
+	var wall := preload("res://assets/highlands/rampart.glb")
+	var tower := preload("res://assets/highlands/watchtower.glb")
+	for edge in 4:
+		var span := width if edge % 2 == 0 else length
+		var depth := length if edge % 2 == 0 else width
+		var side := Node3D.new()
+		side.rotation.y = edge * PI * 0.5
+		add_child(side)
+		var count := ceili(span / 16.0)
+		var step := span / count
+		for i in count:
+			var section := wall.instantiate() as Node3D
+			section.scale.x = step / 16.0
+			section.position = Vector3((i + 0.5) * step - span * 0.5, 0, -depth * 0.5)
+			side.add_child(section)
+			if i % 5 == 2:
+				var keep := tower.instantiate() as Node3D
+				keep.position = section.position + Vector3(0, 0, -5.0)
+				side.add_child(keep)

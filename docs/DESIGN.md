@@ -32,7 +32,7 @@ gather → craft basics → fight / defend → earn gold → unlock blueprints �
   point-mirrored so both sides are identical. Each base sits on a flat plateau with the
   crown pedestal near the back and the spawn behind it.
 - **Terrain:** rolling hills and dry valleys (up to ~10 m relief), ~1,900 real-size
-  trees (12–20 m pines and oaks) that thicken into dense woodland toward the middle of the
+  trees (12–20 m firs and rowans) that thicken into dense woodland toward the middle of the
   map and thin out toward the bases, with open ground within 75 m of each crown (room to
   build, and attackers have to cross it in the open), and a river winding across
   the middle. The river is up to ~18 m of water but narrows to ~5 m at x = ±78 (drawbridge

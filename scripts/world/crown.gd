@@ -9,27 +9,13 @@ var world: World
 
 
 func _ready() -> void:
-	var gold := Color(1.0, 0.8, 0.2)
-	var band := CylinderMesh.new()
-	band.top_radius = 0.5
-	band.bottom_radius = 0.42
-	band.height = 0.35
-	add_child(Visuals.mesh_instance(band, gold, Vector3.ZERO, 0.6))
-	for i in 5:
-		var spike := CylinderMesh.new()
-		spike.top_radius = 0.0
-		spike.bottom_radius = 0.1
-		spike.height = 0.3
-		var a := TAU * i / 5.0
-		add_child(Visuals.mesh_instance(spike, gold, Vector3(cos(a) * 0.45, 0.32, sin(a) * 0.45), 0.6))
-	var gem := SphereMesh.new()
-	gem.radius = 0.14
-	gem.height = 0.28
-	add_child(Visuals.mesh_instance(gem, GameData.team_color(team), Vector3(0, 0.05, 0.47), 2.0))
+	if Net.is_dedicated():
+		return
+	add_child(Models.heraldry("crown", team))
 	var light := OmniLight3D.new()
-	light.light_color = gold
+	light.light_color = Color("ffcf80")
 	light.omni_range = 6.0
-	light.light_energy = 1.5
+	light.light_energy = 0.55
 	light.position.y = 0.5
 	add_child(light)
 

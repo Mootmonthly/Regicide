@@ -42,8 +42,11 @@ collider (`HeightMapShape3D`), the vertex-colored mesh, gameplay checks (`Terrai
 for arrows, boulders, crowns, resource placement, building support) and the minimap all
 read those samples.
 
-Trees are drawn with one `MultiMesh` per part across the whole map (~1,200 trees in a
-handful of draw calls); each `ResourceNode` keeps only a trunk collider and its state.
+Each forest tile batches trees by model in a `MultiMesh`. Tree models keep their trunk
+at the local origin so asymmetric branches do not move the tree off its collider.
+Chopping a tree swaps its instance for a stump. Ground cover uses smaller tiles and
+a shorter draw distance. The dedicated server skips both batches. Rock colliders
+still use the Nature Kit bounds on every peer. The highlands meshes fit those bounds.
 
 Physics uses **Jolt** (built into Godot 4.4): with 100 character bodies on a heightmap it
 halves server frame time versus Godot Physics (~12 ms vs ~24 ms per tick in the 50v50
