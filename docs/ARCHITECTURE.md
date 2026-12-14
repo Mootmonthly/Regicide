@@ -99,6 +99,19 @@ fast-forward a 10-minute match with `--fixed-fps`.
 4. Client generates the same map from the seed and applies the snapshot (scores, crowns,
    depleted resources).
 
+## Spell effects
+
+`World` receives spell events and passes them to its `Fx` child on hosts and clients.
+`SpellFx` plays sounds, builds trails along the supplied paths and schedules impacts.
+`SpellArt` supplies reusable meshes and materials for the shaders in `assets/spells`.
+Player statuses use replicated flags so visual effects expire when the server clears
+the status. The dedicated server skips playback.
+
+Each particle burst shares a seeded `MultiMesh` with other bursts of the same size.
+The graphics setting adjusts particle counts and caps simultaneous spell flashes at
+zero, four or eight lights. Ground markings and Meteor's countdown remain visible
+at every quality level.
+
 ## Key scripts
 
 - `scripts/core/game_data.gd` — every number and item definition.

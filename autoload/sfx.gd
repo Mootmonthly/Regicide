@@ -113,6 +113,19 @@ func _build_sounds() -> void:
 	_streams["heal"] = _arpeggio([659.0, 880.0, 1175.0], 0.08)
 	_streams["blink"] = _make(0.25, func(t: float, d: float) -> float:
 		return sin(TAU * lerpf(300.0, 1600.0, t / d) * t) * 0.3 * _decay(t, 8.0))
+	_streams["rally"] = _arpeggio([196.0, 294.0, 392.0], 0.12)
+	_streams["summon"] = _arpeggio([220.0, 329.6, 523.3, 659.3, 880.0], 0.09)
+	_streams["ward"] = _arpeggio([523.3, 784.0, 1046.5], 0.05)
+	_streams["shatter"] = _make(0.45, func(t: float, _d: float) -> float:
+		return (sin(TAU * 1620.0 * t) + sin(TAU * 2470.0 * t) + 2.0 * _noise()) * 0.18 * _decay(t, 10.0))
+	_streams["gust"] = _make(0.54, func(t: float, d: float) -> float:
+		return _noise() * sin(PI * t / d) * 0.86, 0.14)
+	_streams["cloak"] = _make(0.56, func(t: float, d: float) -> float:
+		return (_noise() + sin(TAU * (214.0 - 170.0 * t) * t) * 0.28) * sin(PI * t / d), 0.08)
+	_streams["siphon"] = _make(0.58, func(t: float, d: float) -> float:
+		return sin(TAU * (540.0 - t * 360.0) * t) * sin(PI * t / d) * (0.26 + 0.13 * cos(48.0 * t)))
+	_streams["missile"] = _make(0.23, func(t: float, d: float) -> float:
+		return sin(TAU * (1320.0 - t * 2400.0) * t) * sin(PI * t / d) * 0.26)
 	_streams["block"] = _make(0.18, func(t: float, _d: float) -> float:
 		return (sin(TAU * 520.0 * t) * 0.4 + sin(TAU * 830.0 * t) * 0.3 + _noise() * 0.3) * _decay(t, 22.0))
 	_streams["parry"] = _make(0.5, func(t: float, _d: float) -> float:

@@ -113,7 +113,10 @@ func _exit_tree() -> void:
 		world.unregister_piece(self)
 	if not Net.is_dedicated() and is_queued_for_deletion() and world:
 		Sfx.play_at("break", global_position + Vector3(0, 1, 0))
-		world.debris(global_position + Vector3(0, 1.0, 0), GameData.item(item_id).get("color", Color.GRAY), 6)
+		if item_id == "earth_wall_piece":
+			world.fx_root.earth(global_position, true)
+		else:
+			world.debris(global_position + Vector3(0, 1.0, 0), GameData.item(item_id).get("color", Color.GRAY), 6)
 
 
 func _world() -> World:
@@ -175,7 +178,9 @@ func _ready() -> void:
 		if b["visual"] and not Net.is_dedicated() and not covered:
 			var mi := Visuals.box(size, color)
 			mi.transform = xf
-			if mat_kind != "" and not is_band:
+			if item_id == "earth_wall_piece" and not is_band:
+				mi.material_override = SpellArt.material(SpellArt.BASALT, SpellFx.GOLD)
+			elif mat_kind != "" and not is_band:
 				mi.material_override = Visuals.textured(mat_kind, color)
 			holder.add_child(mi)
 	if has_model:
@@ -193,6 +198,8 @@ func _ready() -> void:
 	if lifetime > 0.0:
 		# Summoned: rise out of the ground, crumble when time's up (server decides).
 		if not Net.is_dedicated():
+			if world and item_id == "earth_wall_piece":
+				world.fx_root.earth(global_position, false)
 			scale.y = 0.05
 			create_tween().tween_property(self, "scale:y", 1.0, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		if _game_mode and _game_mode.server_running:

@@ -50,8 +50,16 @@ var alive := true:
 			_on_death()
 var max_mana := GameData.PLAYER_MAX_MANA
 var mana := GameData.PLAYER_MAX_MANA
-var slowed := false
-var stunned := false
+var slowed := false:
+	set(value):
+		slowed = value
+		if is_node_ready():
+			_refresh_status_fx()
+var stunned := false:
+	set(value):
+		stunned = value
+		if is_node_ready():
+			_refresh_status_fx()
 ## Battle Cry: faster and harder-hitting for a while.
 var rallied := false:
 	set(value):
@@ -161,6 +169,8 @@ var _shield_mesh: Node3D
 var _spell_ready: Dictionary = {}
 var _speaking_label: Label3D
 var _name_label: Label3D
+var _ice_shards: MultiMeshInstance3D
+var _stun_stars: MultiMeshInstance3D
 var _ward_bubble: MeshInstance3D
 var _rally_ring: MeshInstance3D
 var _cloak_shown := -1  ## 0 visible, 1 faint (ally), 2 hidden (enemy); -1 not set
@@ -256,20 +266,28 @@ func current_speed(sprinting: bool) -> float:
 	return speed * mult
 
 
-## Ward bubble, battle-cry ring, and cloak (hidden from enemies, faint to allies).
+## Persistent spell effects use the replicated status flags, including for late joins.
 func _refresh_status_fx() -> void:
 	if _body == null or Net.is_dedicated():
 		return
+	if slowed and _ice_shards == null:
+		_ice_shards = SpellArt.orbit(_body, SpellFx.FROST, false)
+		if is_local():
+			_set_layer(_ice_shards, BODY_LAYER)
+	if _ice_shards:
+		_ice_shards.visible = slowed
+	if stunned and _stun_stars == null:
+		_stun_stars = SpellArt.orbit(_body, SpellFx.GOLD, true)
+		if is_local():
+			_set_layer(_stun_stars, BODY_LAYER)
+	if _stun_stars:
+		_stun_stars.visible = stunned
 	if warded and _ward_bubble == null:
 		var sphere := SphereMesh.new()
 		sphere.radius = 1.05
 		sphere.height = 2.1
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		mat.albedo_color = Color(0.4, 0.6, 1.0, 0.18)
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var mat := SpellArt.material(SpellArt.VEIL, SpellFx.WARD)
+		mat.set_shader_parameter("ward", true)
 		_ward_bubble = MeshInstance3D.new()
 		_ward_bubble.mesh = sphere
 		_ward_bubble.material_override = mat
@@ -281,12 +299,7 @@ func _refresh_status_fx() -> void:
 	if _ward_bubble:
 		_ward_bubble.visible = warded
 	if rallied and _rally_ring == null:
-		var ring := TorusMesh.new()
-		ring.inner_radius = 0.55
-		ring.outer_radius = 0.7
-		_rally_ring = Visuals.mesh_instance(ring, Color(1.0, 0.75, 0.25), Vector3(0, 0.08, 0), 2.5)
-		_rally_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_body.add_child(_rally_ring)
+		_rally_ring = SpellArt.sigil(_body, _body.global_position, 0.78, SpellFx.GOLD, 0.0, 6)
 	if _rally_ring:
 		_rally_ring.visible = rallied
 	_update_cloak()

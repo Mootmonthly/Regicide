@@ -77,18 +77,12 @@ func _build_visual() -> void:
 	_look.setup(owner_peer, team)
 	_look.held_item = "iron_sword"
 	_look.right_hand.add_child(CharacterVisual.make_held("iron_sword", team))
-	# Ghostly: see-through, glowing in the team colour.
-	var glow := StandardMaterial3D.new()
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	glow.albedo_color = GameData.team_color(team).lightened(0.3) * Color(1, 1, 1, 0.45)
+	# A moving band of light describes the silhouette without an extra overlay pass.
+	var spirit := SpellArt.material(SpellArt.VEIL, GameData.team_color(team).lightened(0.15))
 	for n in _look.find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D
-		g.transparency = 0.45
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if g is MeshInstance3D:
-			(g as MeshInstance3D).material_overlay = glow
+		g.material_override = spirit
 	var light := OmniLight3D.new()
 	light.light_color = GameData.team_color(team).lightened(0.4)
 	light.light_energy = 0.8
@@ -182,4 +176,4 @@ func chest() -> Vector3:
 func vanish_fx() -> void:
 	var world := get_parent().get_parent() as World
 	if world and not Net.is_dedicated():
-		world.debris(chest(), GameData.team_color(team).lightened(0.4), 10)
+		world.fx_root.vanish(chest(), team)

@@ -37,6 +37,8 @@ Full guide: [docs/SERVER.md](docs/SERVER.md).
 
 ## Spells and skills
 
+![Lightning, Heal Aura, Spectral Warriors and Meteor in Godot](docs/screenshots/spells_fx.png)
+
 ![The spellbook](docs/regicide-spells.png)
 
 ![The skill tree](docs/regicide-skills.png)
@@ -152,7 +154,11 @@ godot --headless --path . --fixed-fps 60 res://tests/bot_soak.tscn -- --minutes 
                                                            # full bot match, fast-forwarded
 ```
 
-CI runs all four on every push (`.github/workflows/tests.yml`); the soak runs 10 game-minutes there. The soak prints a
+Run `godot --headless --fixed-fps 60 tests/spell_fx_test.tscn` to check spell playback,
+light limits and cleanup on Low and High graphics settings.
+
+CI runs the unit, gameplay, lobby, multiplayer and soak tests on every push
+(`.github/workflows/tests.yml`). The 10-minute soak prints a
 per-minute report (kills, steals, captures, structures, items, server frame time).
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the game design and roadmap, and
